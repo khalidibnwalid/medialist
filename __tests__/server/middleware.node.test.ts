@@ -133,4 +133,41 @@ describe('middleware CORS', () => {
             expect(withOrigin.headers.get('Vary')).toBe('Origin')
         })
     })
+    describe('MCP & OAuth endpoints (bearer only, open to any origin)', () => {
+        const prod = { NODE_ENV: 'production', ALLOWED_ORIGINS: 'https://app.example.com' }
+
+        test.each(['/api/mcp', '/api/oauth/token', '/api/oauth/register', '/.well-known/oauth-protected-resource/api/mcp'])(
+            '%s: POST without an Origin passes in production with ALLOWED_ORIGINS', async (path) => {
+                const middleware = await loadMiddleware(prod)
+                const res = await middleware(request('POST', { Host: 'medialist.example' }, path))
+
+                expect(res.status).toBe(200)
+                expect(res.headers.get('x-middleware-next')).toBe('1')
+                expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*')
+            })
+
+        test('preflight from any origin allows the MCP headers and exposes WWW-Authenticate', async () => {
+            const middleware = await loadMiddleware(prod)
+            const res = await middleware(request('OPTIONS', { Origin: 'https://inspector.example' }, '/api/mcp'))
+
+            expect(res.status).toBe(204)
+            expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*')
+            const allowed = res.headers.get('Access-Control-Allow-Headers')!.toLowerCase()
+            expect(allowed).toContain('authorization')
+            expect(allowed).toContain('mcp-protocol-version')
+            expect(res.headers.get('Access-Control-Expose-Headers')).toContain('WWW-Authenticate')
+        })
+
+        test('the cookie-authed consent endpoint keeps the origin check', async () => {
+            const middleware = await loadMiddleware(prod)
+            const res = await middleware(request('POST', { Origin: 'https://evil.example', Host: 'medialist.example' }, '/api/oauth/authorize'))
+            expect(res.status).toBe(403)
+        })
+
+        test('lookalike paths are not opened', async () => {
+            const middleware = await loadMiddleware(prod)
+            const res = await middleware(request('POST', { Host: 'medialist.example' }, '/api/mcpx'))
+            expect(res.status).toBe(403)
+        })
+    })
 })

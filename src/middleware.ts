@@ -11,12 +11,32 @@ const corsHeaders = {
 
 const isOriginCheckEnforced = () => process.env.NODE_ENV === "production" && ALLOWED_ORIGINS.length > 0
 
+/** MCP & OAuth endpoints called by any client (desktop apps, CLIs, web based MCP clients), from any origin.
+ * Safe to open: none of them read the session cookie (api/mcp only accepts `Authorization: Bearer`), so there is nothing to forge */
+const OPEN_PATHS = ['/api/mcp', '/api/oauth/token', '/api/oauth/register', '/api/oauth/metadata', '/api/oauth/protected-resource']
+const isOpenPath = (pathname: string) =>
+    pathname.startsWith('/.well-known/') || OPEN_PATHS.some(path => pathname === path || pathname === path + '/')
+const openCorsHeaders = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, Accept, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID',
+    'Access-Control-Expose-Headers': 'WWW-Authenticate, Mcp-Session-Id, Mcp-Protocol-Version',
+    'Access-Control-Max-Age': '600',
+}
+
 export async function middleware(request: NextRequest): Promise<NextResponse> {
     // uploaded files are public & cached as immutable: allow any origin unconditionally, otherwise a copy cached
     // from a plain <img> load (no Origin, no CORS headers) breaks later cross-origin fetches of the same URL
     if (request.method === 'GET' && request.nextUrl.pathname.startsWith('/api/file/')) {
         const response = NextResponse.next()
         response.headers.set('Access-Control-Allow-Origin', '*')
+        return response
+    }
+
+    if (isOpenPath(request.nextUrl.pathname)) {
+        if (request.method === 'OPTIONS') return new NextResponse(null, { status: 204, headers: openCorsHeaders })
+        const response = NextResponse.next()
+        Object.entries(openCorsHeaders).forEach(([key, value]) => response.headers.set(key, value))
         return response
     }
 
@@ -54,5 +74,5 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-    matcher: '/api/:path*',
+    matcher: ['/api/:path*', '/.well-known/:path*'],
 }

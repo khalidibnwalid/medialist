@@ -29,6 +29,13 @@
       "when": 1792685539350,
       "tag": "0003_sync-changes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797533218356,
+      "tag": "0004_oauth",
+      "breakpoints": true
     }
   ]
 }

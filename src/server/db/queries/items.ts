@@ -128,3 +128,21 @@ export const $deleteItems = async (userId: string, itemsIDs: string[]) => {
     await $logRowsChanges('items', rows)
     return rows
 }
+
+/** non-trashed items of all the user's (non-trashed) lists whose title or description contains `q`, title matches first */
+export const $searchItems = async (userId: string, q: string, limit: number) => {
+    const pattern = '%' + q.replace(/[\\%_]/g, c => '\\' + c) + '%'
+    const titleMatch = sql`${itemsTable.title} LIKE ${pattern} ESCAPE '\\'`
+    return await db
+        .select()
+        .from(itemsTable)
+        .where(and(
+            eq(itemsTable.userId, userId),
+            eq(itemsTable.trash, false),
+            eq(itemsTable.isTemplate, false),
+            sql`${itemsTable.listId} IN (SELECT id FROM lists WHERE user_id = ${userId} AND trash = 0)`,
+            or(titleMatch, sql`${itemsTable.description} LIKE ${pattern} ESCAPE '\\'`),
+        ))
+        .orderBy(sql`CASE WHEN ${titleMatch} THEN 0 ELSE 1 END`, asc(itemsTable.title), asc(itemsTable.id))
+        .limit(limit)
+}

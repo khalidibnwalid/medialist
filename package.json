@@ -54,7 +54,7 @@
     "@types/react": "19.0.10",
     "@types/react-dom": "19.0.4",
     "@vitejs/plugin-react": "^4.3.4",
-    "eslint": "^8",
+    "eslint": "^10.17.0",
     "eslint-config-next": "15.1.7",
     "form-data": "^4.0.1",
     "jsdom": "^25.0.1",
